@@ -1,0 +1,91 @@
+==================================================
+Lab 1: Basic SSRF Against the Local Server
+==================================================
+
+=======================
+WHAT THIS LAB IS ABOUT
+=======================
+
+A shopping website has a stock check feature. The server fetches the stock data from an internal system,
+using a URL that the user controls through the stockApi parameter.
+The admin interface runs on the same server, at localhost, and is blocked from outside. We can make the server request it for us.
+
+Goal: use the stock checker to reach the admin interface and delete the user carlos.
+
+==============================
+HOW THE WEBSITE NORMALLY WORKS
+==============================
+
+When you click "Check stock", the browser sends stockApi with the URL of the internal stock service.
+The server requests that URL and returns the result to the page.
+
+=======================
+ WHAT IS THE PROBLEM
+=======================
+
+The server accepts any URL in stockApi and requests it, without checking where it points.
+A request from the server itself can reach localhost, which is trusted and not blocked from the server's point of view.
+
+===========================
+THREE THINGS TO UNDERSTAND
+===========================
+
+Server-side request forgery (SSRF): The attacker makes the server send a request to a destination the attacker chooses.
+localhost: The address of the server itself. Admin pages are often reachable from it even when they are blocked from outside.
+Delete URL: The admin interface's own delete link, /admin/delete?username=carlos, which the server calls when we submit it.
+
+======================================
+THE ATTACK
+======================================
+
+First, we set stockApi to:
+
+http://localhost/admin
+
+The server requests the admin page and returns its HTML, which lists the users and the delete link for carlos.
+
+Then we set stockApi to:
+
+http://localhost/admin/delete?username=carlos
+
+The server requests that URL, which deletes carlos.
+
+============================
+HOW TO SOLVE IT MANUALLY
+============================
+
+Browse to /admin and see that it is blocked.
+Visit a product, click Check stock, intercept the request in Burp, and send it to Repeater.
+Change stockApi to http://localhost/admin and read the response to find the delete link.
+Change stockApi to http://localhost/admin/delete?username=carlos and send it. The lab is solved.
+
+=========================
+WHAT THIS SCRIPT DOES
+=========================
+
+* It asks for the lab URL and builds the stock checker endpoint, /product/stock.
+* It sends the first POST with stockApi set to http://localhost/admin and checks that the admin page contains carlos.
+* It sends the second POST with the delete URL as stockApi.
+* It prints the status. The lab banner confirms the solve.
+
+=============================
+WHY THIS HAPPENS
+=============================
+
+The server trusts a URL supplied by the user and makes a request to it from inside the network.
+Services bound to localhost assume that only the server itself can reach them, so the SSRF bypasses that assumption.
+
+=============================
+HOW TO PREVENT THIS
+=============================
+
+Do not fetch URLs taken directly from user input. Use a fixed list of allowed hosts or IDs that the server maps to URLs.
+Block requests to localhost, private IP ranges, and cloud metadata addresses before sending them.
+Require authentication on admin functions, even on internal interfaces.
+
+=============================
+ KEY POINTS TO REMEMBER
+=============================
+SSRF lets an attacker reach services that only the server can access.
+Internal admin interfaces need their own authentication, since network location is not a defence.
+Never let a user choose the URL the server requests.
