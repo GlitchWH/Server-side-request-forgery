@@ -1,0 +1,83 @@
+==================================================
+SSRF Lab 3: Blind SSRF with Out-of-Band Detection
+==================================================
+
+=======================
+WHAT THIS LAB IS ABOUT
+=======================
+
+A shopping website uses analytics software. When a product page loads, the analytics code requests the URL in the Referer header.
+The server does not return that response to us, so the SSRF is blind. We can only confirm it by watching for a request at a domain we control.
+
+Goal: make the server request a Burp Collaborator domain, which the lab checks.
+
+==============================
+HOW THE WEBSITE NORMALLY WORKS
+==============================
+
+When a product page is requested, the browser sends a Referer header with the page it came from.
+The analytics code on the server reads that header and requests the URL it contains.
+
+=======================
+ WHAT IS THE PROBLEM
+=======================
+
+The Referer value is used as a URL without any check on where it points.
+Anyone who sends a request with a Referer header can make the server contact any domain they choose.
+
+===========================
+THREE THINGS TO UNDERSTAND
+===========================
+
+Referer header: Tells the server which page the request came from. Here the server trusts it as a destination.
+Blind SSRF: The server makes the request, but we never see the response. The only evidence is an interaction at our domain.
+Out-of-band detection: Confirming the request by watching a domain we control, using a DNS lookup or HTTP request as the signal.
+
+======================================
+THE ATTACK
+======================================
+
+We send a normal GET request for a product page, with the Referer header set to our domain:
+
+Referer: http://YOUR-COLLABORATOR-DOMAIN
+
+When the analytics code runs, the server requests that domain. The interaction shows up in the Collaborator or interactsh log.
+
+============================
+HOW TO SOLVE IT MANUALLY
+============================
+
+Open a product page in Burp Repeater, or send the request from Burp Proxy.
+Set the Referer header to your Collaborator domain, then send the request.
+Check the Collaborator tab for an interaction. The lab is marked as solved when Collaborator receives it.
+
+=========================
+WHAT THIS SCRIPT DOES
+=========================
+
+* It asks for the lab URL and your domain.
+* It sends a GET request to /product?productId=1 with the Referer header set to that domain.
+* It prints the status code and tells you where to look for the interaction.
+* It does not check for the interaction itself. Your interactsh or Collaborator log shows it.
+
+=============================
+WHY THIS HAPPENS
+=============================
+
+The server trusts a header that the client controls, and it makes a request based on that value.
+Because the response is never shown, the attacker cannot read the internal data, but the request itself still reaches the attacker's domain.
+
+=============================
+HOW TO PREVENT THIS
+=============================
+
+Do not make outbound requests to URLs taken from request headers or user input.
+If a feature must fetch external resources, use a fixed allowlist of destinations.
+Restrict outbound traffic from the server, so it cannot reach arbitrary domains.
+
+=============================
+ KEY POINTS TO REMEMBER
+=============================
+Blind SSRF can be confirmed through an out-of-band interaction even when no response is returned.
+Headers such as Referer are user-controlled input, not trusted metadata.
+A DNS or HTTP hit at your domain is the proof, so keep the log as evidence.
