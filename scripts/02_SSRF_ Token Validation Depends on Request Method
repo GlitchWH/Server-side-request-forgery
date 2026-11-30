@@ -1,0 +1,88 @@
+==================================================
+Lab 2: CSRF Where Token Validation Depends on Request Method
+==================================================
+
+=======================
+WHAT THIS LAB IS ABOUT
+=======================
+
+The email change form on the account page is protected by a CSRF token, but the check only runs on POST requests.
+Sending the same request as GET skips the check, so an attacker can change a victim's email from another website.
+
+Goal: use the exploit server to make the victim's browser change their email address.
+
+==============================
+HOW THE WEBSITE NORMALLY WORKS
+==============================
+
+When you update your email, the browser sends a POST request with your new address and a csrf token.
+The server checks the token and then changes the email.
+
+=======================
+ WHAT IS THE PROBLEM
+=======================
+
+The token is only validated for POST requests. The same change sent as GET is accepted without a token.
+
+===========================
+THREE THINGS TO UNDERSTAND
+===========================
+
+CSRF (cross-site request forgery): An attack where a malicious page makes the victim's browser send a request to a site they are logged in to.
+Session cookie: The browser attaches the victim's login cookie to the request automatically, so the site treats it as genuine.
+GET vs POST: A form with no method attribute sends a GET request, which carries the values in the URL and skips the token check.
+
+======================================
+THE ATTACK
+======================================
+
+We host this HTML on the exploit server:
+
+<form action="https://YOUR-LAB-ID.web-security-academy.net/my-account/change-email">
+    <input type="hidden" name="email" value="attacker@web-security-academy.net">
+</form>
+<script>
+    document.forms[0].submit();
+</script>
+
+When the victim opens the page, the form submits automatically as a GET request to the change-email endpoint.
+The victim's browser sends their session cookie, and the server changes their email without checking a token.
+
+============================
+HOW TO SOLVE IT MANUALLY
+============================
+
+Log in as wiener:peter and confirm the GET request changes your own email, using Burp Repeater.
+Paste the exploit HTML into the exploit server's Body and click Store.
+Change the victim email to a different address, click Store, then click Deliver to victim.
+The lab is marked as solved once the victim's email changes.
+
+=========================
+WHAT THIS SCRIPT DOES
+=========================
+
+* It logs in as wiener and confirms that a GET request changes the email without a CSRF token.
+* It writes the exploit HTML to exploit.html for you to paste into the exploit server.
+* It does not deliver the exploit. Delivery happens on the exploit server, and the lab banner confirms the solve.
+
+=============================
+WHY THIS HAPPENS
+=============================
+
+The application checks the CSRF token only for one request method. Any state-changing action that accepts GET
+can be triggered from another site, because the browser attaches cookies to cross-site navigation.
+
+=============================
+HOW TO PREVENT THIS
+=============================
+
+Validate the CSRF token on every state-changing request, regardless of method.
+Accept state changes only on POST, and reject GET requests for actions that modify data.
+Set the SameSite attribute on session cookies, so the browser does not send them on cross-site requests.
+
+=============================
+ KEY POINTS TO REMEMBER
+=============================
+A CSRF check that covers only one HTTP method leaves the other methods open.
+Browsers send session cookies with cross-site requests unless the cookie says otherwise.
+State-changing actions should never be triggered by GET.
