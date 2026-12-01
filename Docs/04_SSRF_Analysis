@@ -1,0 +1,97 @@
+==================================================
+SSRF Lab 4: SSRF with Blacklist-Based Input Filter
+==================================================
+
+=======================
+WHAT THIS LAB IS ABOUT
+=======================
+
+A shopping website has a stock check feature that fetches a URL from the stockApi parameter.
+The developer added a blacklist that blocks obvious local addresses and the word "admin".
+The blacklist is simple string matching, so it can be bypassed with an alternative address and encoding.
+
+Goal: reach the admin interface on localhost and delete the user carlos.
+
+==============================
+HOW THE WEBSITE NORMALLY WORKS
+==============================
+
+When you click "Check stock", the browser sends stockApi with the stock service URL.
+The server checks the URL against the blacklist, then requests it and returns the result.
+
+=======================
+ WHAT IS THE PROBLEM
+=======================
+
+The filter only looks for exact strings such as 127.0.0.1, localhost, and admin.
+It does not normalise the URL first, so equivalent forms of the same address get through.
+
+===========================
+THREE THINGS TO UNDERSTAND
+===========================
+
+Address alternatives: 127.1 is a shorter form of 127.0.0.1. Both point to the local machine, but only one is on the blacklist.
+Double URL encoding: Encoding a character twice. "a" is %61 when encoded once, and %2561 when encoded twice (the % itself becomes %25).
+Decode order: The filter sees the value after one decode, and the backend decodes it again. The filter misses "admin" because it is still encoded at that point.
+
+======================================
+THE ATTACK
+======================================
+
+First, we try the blocked forms to see the filter at work:
+
+http://127.0.0.1/ is blocked.
+http://127.1/ is allowed.
+http://127.1/admin is blocked.
+
+Then we encode the "a" in admin so the filter does not see the word:
+
+http://127.1/%2561dmin
+
+The filter sees %61dmin and lets it through. The backend decodes it to /admin and returns the admin page.
+
+Finally, we send the delete request using the same encoding:
+
+http://127.1/%2561dmin/delete?username=carlos
+
+Burp shows the raw value as %2561dmin in the body, which the script reproduces by passing %61dmin to requests.
+
+============================
+HOW TO SOLVE IT MANUALLY
+============================
+
+Visit a product, click Check stock, and send the request to Burp Repeater.
+Confirm that 127.0.0.1 and 127.1/admin are blocked, and that 127.1 is allowed.
+Set stockApi to http://127.1/%2561dmin and read the admin page.
+Set stockApi to http://127.1/%2561dmin/delete?username=carlos and send it. The lab is solved when carlos is deleted.
+
+=========================
+WHAT THIS SCRIPT DOES
+=========================
+
+* It asks for the lab URL and builds the stock checker endpoint.
+* It requests the admin page through the bypass and checks that carlos is listed.
+* It sends the delete request through the same bypass.
+* It fetches the admin page again and only reports success if carlos is gone.
+
+=============================
+WHY THIS HAPPENS
+=============================
+
+The filter checks the raw string, but the request is normalised later, after the check. Any encoding or alternative address that the filter does not recognise will pass.
+
+=============================
+HOW TO PREVENT THIS
+=============================
+
+Resolve the URL to an IP address and check that IP against an allowlist, rather than matching strings.
+Normalise and decode the URL fully before running any check, and reject URLs that still contain encoded characters.
+Use an allowlist of permitted hosts. A blacklist of known bad strings will always miss some forms.
+Require authentication on the admin interface, so reaching it from the server alone is not enough.
+
+=============================
+ KEY POINTS TO REMEMBER
+=============================
+A blacklist that matches strings can be bypassed with equivalent addresses and encodings.
+Validate the value that will actually be requested, after decoding and resolution.
+An allowlist of hosts is far safer than a blocklist of patterns.
