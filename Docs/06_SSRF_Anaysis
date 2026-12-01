@@ -1,0 +1,92 @@
+==================================================
+SSRF Lab 6: SSRF with Whitelist-Based Input Filter
+==================================================
+
+=======================
+WHAT THIS LAB IS ABOUT
+=======================
+
+A shopping website has a stock check feature that fetches a URL from the stockApi parameter.
+The application parses the URL, takes out the hostname, and checks it against a whitelist.
+The whitelist allows only the shop's stock host, but the URL parser accepts tricks that hide where the request really goes.
+
+Goal: reach the admin interface on localhost and delete the user carlos.
+
+==============================
+HOW THE WEBSITE NORMALLY WORKS
+==============================
+
+When you click "Check stock", the browser sends stockApi with the URL of the stock service.
+The server parses the URL, checks its hostname against the whitelist, then requests it.
+
+=======================
+ WHAT IS THE PROBLEM
+=======================
+
+The validator and the code that makes the request read the URL in different ways.
+The validator sees one hostname, while the request goes to another host.
+
+===========================
+THREE THINGS TO UNDERSTAND
+===========================
+
+Embedded credentials: A URL can contain user@ before the host. http://username@stock.weliketoshop.net/ has the host stock.weliketoshop.net, so the whitelist accepts it.
+Fragment (#): Everything after # is a fragment. A # can make the validator and the requester disagree about where the host ends.
+Double encoding: %2523 becomes %23 after one decode, and %23 becomes # after another. Encoding hides the # from the validator while the requester still sees it.
+
+======================================
+THE ATTACK
+======================================
+
+We send this as stockApi:
+
+http://localhost:80%2523@stock.weliketoshop.net/admin/delete?username=carlos
+
+The validator reads the host as stock.weliketoshop.net, which is allowed.
+The requester decodes %2523 to #, so the text after the # is treated as a fragment, and it connects to localhost:80 instead.
+The internal admin receives the delete request for carlos.
+
+The admin page is reached the same way, using /admin in place of the delete path.
+
+============================
+HOW TO SOLVE IT MANUALLY
+============================
+
+Visit a product, click Check stock, and send the request to Burp Repeater.
+Set stockApi to http://127.0.0.1/ and observe the block.
+Set stockApi to http://username@stock.weliketoshop.net/ and observe that it is accepted.
+Add # after the username and observe the rejection, then encode it as %2523.
+Set stockApi to http://localhost:80%2523@stock.weliketoshop.net/admin/delete?username=carlos and send it.
+The lab is solved when carlos is deleted.
+
+=========================
+WHAT THIS SCRIPT DOES
+=========================
+
+* It asks for the lab URL and builds the stock checker endpoint.
+* It requests the admin page through the bypass and checks that carlos is listed.
+* It sends the delete URL through the same bypass.
+* It fetches the admin page again and reports success only if carlos is gone.
+
+=============================
+WHY THIS HAPPENS
+=============================
+
+The whitelist checks the hostname from one parser, and the request is made by another parser that reads the same string differently.
+Encoded characters such as %2523 pass the validator as plain text, then decode into syntax that changes the destination.
+
+=============================
+HOW TO PREVENT THIS
+=============================
+
+Parse the URL once, and use that same parsed result to check the host and to make the request.
+Reject URLs that contain user information, fragments, or encoded delimiters.
+Resolve the hostname to an IP address, check the IP against an allowlist, and connect to that IP.
+Require authentication on the admin interface, so reaching it from the server is not enough.
+
+=============================
+ KEY POINTS TO REMEMBER
+=============================
+Two URL parsers that disagree about the host allow an SSRF bypass.
+Validate the exact destination that will be requested, not a separate reading of the same string.
+Encoding can hide a character from a filter while the request still decodes it.
